@@ -1,6 +1,6 @@
 import pandas as pd
 
-from ml.data import clean_game_log
+from ml.data import clean_game_log, add_missed_games
 
 
 def make_raw() -> pd.DataFrame:
@@ -36,3 +36,15 @@ def test_does_not_modify_input():
     original = raw.copy()
     clean_game_log(raw)
     pd.testing.assert_frame_equal(raw, original)      # input is untouched
+
+def test_missed_games():
+    df = clean_game_log(make_raw())   # player played Mar 18, Mar 23, Mar 24
+    team_dates = pd.Series(pd.to_datetime([
+        "2025-03-16", "2025-03-18", "2025-03-20",
+        "2025-03-22", "2025-03-23", "2025-03-24",
+    ]))
+    df = add_missed_games(df, team_dates)
+    # Mar 18: missed Mar 16 -> 1
+    # Mar 23: missed Mar 20 and Mar 22 -> 2
+    # Mar 24: back-to-back, missed nothing -> 0
+    assert df["MISSED_BEFORE"].tolist() == [1, 2, 0]
