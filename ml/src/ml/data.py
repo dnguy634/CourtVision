@@ -5,7 +5,7 @@ Fetching (talks to the internet) is kept separate from cleaning
 """
 
 import pandas as pd
-from nba_api.stats.endpoints import playergamelog, teamgamelog
+from nba_api.stats.endpoints import leaguegamelog, playergamelog, teamgamelog
 from nba_api.stats.static import players, teams
 
 
@@ -76,3 +76,10 @@ def add_missed_games(player_df: pd.DataFrame, team_dates: pd.Series) -> pd.DataF
         prev_date = cur_date
     df["MISSED_BEFORE"] = missed
     return df
+
+def fetch_league_team_games(season: str) -> pd.DataFrame:
+    """Every team's box score for every game in a season (one row per team per game)."""
+    log = leaguegamelog.LeagueGameLog(
+        season=season, player_or_team_abbreviation="T", timeout=60
+    )
+    return log.get_data_frames()[0]

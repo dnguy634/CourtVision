@@ -1,6 +1,6 @@
 import pandas as pd
 
-from ml.features import add_rolling_features
+from ml.features import add_rolling_features, team_points_allowed, add_opponent_defense
 
 
 def make_games() -> pd.DataFrame:
@@ -47,3 +47,27 @@ def test_current_game_does_not_leak():
     # That game's features must not change, because they only use earlier games
     assert original.loc[3, "PTS_AVG_2"] == after.loc[3, "PTS_AVG_2"]
     assert original.loc[3, "PTS_SEASON_AVG"] == after.loc[3, "PTS_SEASON_AVG"]
+
+def make_team_games() -> pd.DataFrame:
+    """MIA allows 110, then 120, then 99."""
+    return pd.DataFrame({
+        "GAME_ID": ["G1", "G1", "G2", "G2", "G3", "G3"],
+        "GAME_DATE": ["2025-01-01"] * 2 + ["2025-01-03"] * 2 + ["2025-01-05"] * 2,
+        "TEAM_ABBREVIATION": ["MIA", "BOS", "MIA", "NYK", "MIA", "BOS"],
+        "PTS": [100, 110, 95, 120, 105, 99],
+    })
+
+
+def test_points_allowed_pairs_opponents():
+    allowed = team_points_allowed(make_team_games())
+    mia = allowed[allowed["TEAM_ABBREVIATION"] == "MIA"].sort_values("GAME_DATE")
+    assert mia["PTS_ALLOWED"].tolist() == [110, 120, 99]
+    assert len(allowed) == 6   # 2 rows per game, self-pairs removed
+
+
+def test_opponent_defense_uses_only_earlier_games():
+    player = pd.DataFrame({"Game_ID": ["G3"], "OPP": ["MIA"], "PTS": [30]})
+    out = add_opponent_defense(player, make_team_games())
+    # Before G3, MIA allowed 110 and 120 -> 115. G3's own 99 must NOT count.
+    assert out["OPP_PTS_ALLOWED_AVG"].iloc[0] == 115
+    assert len(out) == 1       # the merge didn't duplicate the player's row
