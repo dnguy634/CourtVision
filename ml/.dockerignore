@@ -1,0 +1,7 @@
+.venv
+data
+notebooks
+tests
+events
+**/__pycache__
+.pytest_cache
