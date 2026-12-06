@@ -83,3 +83,44 @@ def fetch_league_team_games(season: str) -> pd.DataFrame:
         season=season, player_or_team_abbreviation="T", timeout=60
     )
     return log.get_data_frames()[0]
+
+def fetch_league_player_games(season: str) -> pd.DataFrame:
+    """Every player's box score for every game in a season, in ONE API call."""
+    log = leaguegamelog.LeagueGameLog(
+        season=season, player_or_team_abbreviation="P", timeout=120
+    )
+    return log.get_data_frames()[0]
+
+
+def clean_league_player_games(raw: pd.DataFrame) -> pd.DataFrame:
+    """Clean league-wide player logs into the same shape as clean_game_log."""
+    df = raw.rename(columns={"PLAYER_ID": "Player_ID", "GAME_ID": "Game_ID"}).copy()
+    df["GAME_DATE"] = pd.to_datetime(df["GAME_DATE"])   # this endpoint uses YYYY-MM-DD
+    df = df.sort_values(["Player_ID", "GAME_DATE"]).reset_index(drop=True)
+    df["HOME"] = df["MATCHUP"].str.contains("vs.", regex=False)
+    df["TEAM"] = df["TEAM_ABBREVIATION"]                 # team for THAT game
+    df["OPP"] = df["MATCHUP"].str[-3:]
+    # Rest days within each player only, so one player's dates never mix with another's
+    df["REST_DAYS"] = df.groupby("Player_ID")["GAME_DATE"].diff().dt.days - 1
+    return df
+
+
+def add_missed_games_league(df: pd.DataFrame, team_games: pd.DataFrame) -> pd.DataFrame:
+    """Missed games for every player, handling mid-season trades."""
+    team_dates = {
+        team: g["GAME_DATE"].sort_values().reset_index(drop=True)
+        for team, g in team_games.groupby("TEAM_ABBREVIATION")
+    }
+    # Each (player, team) stretch is compared against THAT team's schedule
+    parts = [
+        add_missed_games(g, team_dates[team])
+        for (_, team), g in df.groupby(["Player_ID", "TEAM"], sort=False)
+    ]
+    out = pd.concat(parts).sort_values(["Player_ID", "GAME_DATE"]).reset_index(drop=True)
+
+    # First game with a NEW team (after a trade): we can't know how many games he
+    # missed in between, so mark it unknown instead of guessing wrong
+    first_with_team = out.groupby(["Player_ID", "TEAM"]).cumcount() == 0
+    first_overall = out.groupby("Player_ID").cumcount() == 0
+    out.loc[first_with_team & ~first_overall, "MISSED_BEFORE"] = float("nan")
+    return out

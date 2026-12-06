@@ -1,6 +1,6 @@
 import pandas as pd
 
-from ml.data import clean_game_log, add_missed_games
+from ml.data import clean_game_log, add_missed_games, clean_league_player_games
 
 
 def make_raw() -> pd.DataFrame:
@@ -48,3 +48,16 @@ def test_missed_games():
     # Mar 23: missed Mar 20 and Mar 22 -> 2
     # Mar 24: back-to-back, missed nothing -> 0
     assert df["MISSED_BEFORE"].tolist() == [1, 2, 0]
+
+def test_league_rest_days_do_not_mix_players():
+    raw = pd.DataFrame({
+        "PLAYER_ID": [1, 1, 2, 2],
+        "GAME_ID": ["a", "b", "c", "d"],
+        "GAME_DATE": ["2025-01-01", "2025-01-03", "2025-01-10", "2025-01-11"],
+        "MATCHUP": ["BOS vs. MIA", "BOS @ NYK", "LAL vs. GSW", "LAL @ PHX"],
+        "TEAM_ABBREVIATION": ["BOS", "BOS", "LAL", "LAL"],
+    })
+    df = clean_league_player_games(raw)
+    p2 = df[df["Player_ID"] == 2]
+    assert pd.isna(p2["REST_DAYS"].iloc[0])   # NOT "9 days after player 1's game"
+    assert p2["REST_DAYS"].iloc[1] == 0       # back-to-back
