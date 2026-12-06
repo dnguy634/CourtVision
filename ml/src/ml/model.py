@@ -1,0 +1,39 @@
+"""Training the LightGBM model."""
+
+import lightgbm as lgb
+import pandas as pd
+
+FEATURES = [
+    "PTS_AVG_5", "PTS_AVG_10", "PTS_SEASON_AVG",
+    "REB_AVG_5", "REB_SEASON_AVG",
+    "AST_AVG_5", "AST_SEASON_AVG",
+    "MIN_AVG_5", "MIN_AVG_10", "MIN_SEASON_AVG",
+    "GAMES_PLAYED_BEFORE", "REST_DAYS", "MISSED_BEFORE",
+    "HOME", "OPP_PTS_ALLOWED_AVG",
+]
+TARGET = "PTS"
+
+
+def prepare_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Select model inputs and convert them to numbers."""
+    X = df[FEATURES].copy()
+    X["HOME"] = X["HOME"].astype(int)   # True/False -> 1/0
+    return X
+
+
+def train_model(train_df: pd.DataFrame, target: str = TARGET) -> lgb.LGBMRegressor:
+    """Train a LightGBM model that directly minimizes absolute error (MAE)."""
+    model = lgb.LGBMRegressor(
+        objective="regression_l1",  # optimize MAE, the same metric we report
+        n_estimators=300,           # number of trees
+        learning_rate=0.03,         # how much each tree corrects the last (small = careful)
+        num_leaves=15,              # max size of each tree (small = less overfitting)
+        min_child_samples=20,       # each final group needs 20+ games (prevents memorizing)
+        subsample=0.8,              # each tree sees a random 80% of games...
+        subsample_freq=1,
+        colsample_bytree=0.8,       # ...and a random 80% of features
+        random_state=42,            # same results every run
+        verbose=-1,
+    )
+    model.fit(prepare_features(train_df), train_df[target])
+    return model
