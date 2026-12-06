@@ -8,6 +8,8 @@ import pandas as pd
 
 from ml.predict import load_models, predict_for_player
 
+DATA_BUCKET = os.environ.get("DATA_BUCKET")
+
 MODEL_DIR = Path(os.environ.get("MODEL_DIR", "models"))
 DATA_DIR = Path(os.environ.get("DATA_DIR", "data/current"))
 
@@ -24,6 +26,14 @@ def _response(status: int, body: dict) -> dict:
         "body": json.dumps(body),
     }
 
+def _load_table(name: str) -> pd.DataFrame:
+    """Read a Parquet table from S3 on AWS, or from the local folder on your Mac."""
+    if DATA_BUCKET:
+        import boto3
+        local_path = Path("/tmp") / name   # /tmp is the only writable folder on Lambda
+        boto3.client("s3").download_file(DATA_BUCKET, f"current/{name}", str(local_path))
+        return pd.read_parquet(local_path)
+    return pd.read_parquet(DATA_DIR / name)
 
 def handler(event, context):
     params = event.get("queryStringParameters") or {}
@@ -35,8 +45,8 @@ def handler(event, context):
     except KeyError as missing:
         return _response(400, {"error": f"Missing required parameter: {missing}"})
 
-    players = pd.read_parquet(DATA_DIR / "players.parquet")
-    team_games = pd.read_parquet(DATA_DIR / "team_games.parquet")
+    players = _load_table("players.parquet")
+    team_games = _load_table("team_games.parquet")
 
     try:
         result = predict_for_player(player, opp, home, game_date, players, team_games, MODELS)

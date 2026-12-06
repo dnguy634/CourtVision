@@ -24,6 +24,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "boto3>=1.44.19",
     "jupyter>=1.1.1",
     "pytest>=9.2.0",
 ]
