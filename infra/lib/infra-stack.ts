@@ -61,7 +61,7 @@ export class InfraStack extends Stack {
         platform: Platform.LINUX_ARM64,
         cmd: ['ml.handler.handler'],
       }),
-      memorySize: 1024,
+      memorySize: 3008, // more memory > more CPU > faster cold starts
       timeout: Duration.seconds(30),
     });
     dataBucket.grantRead(predictFn);
@@ -70,11 +70,12 @@ export class InfraStack extends Stack {
     const api = new apigw.HttpApi(this, 'PredictApi', {
       corsPreflight: { allowOrigins: ['*'], allowMethods: [apigw.CorsHttpMethod.GET] },
     });
-    api.addRoutes({
-      path: '/predict',
-      methods: [apigw.HttpMethod.GET],
-      integration: new HttpLambdaIntegration('PredictIntegration', predictFn),
-    });
+    
+    // One Lambda serves all three routes
+    const backendIntegration = new HttpLambdaIntegration('PredictIntegration', predictFn);
+    for (const routePath of ['/predict', '/players', '/games']) {
+      api.addRoutes({ path: routePath, methods: [apigw.HttpMethod.GET], integration: backendIntegration });
+    }
 
     // Print these after deploying
     new CfnOutput(this, 'ApiUrl', { value: `${api.apiEndpoint}/predict` });
