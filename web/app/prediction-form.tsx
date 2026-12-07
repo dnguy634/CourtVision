@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import RecentGamesChart, { type Game } from "./recent-games-chart";
 
 const TEAMS = [
   "ATL", "BOS", "BKN", "CHA", "CHI", "CLE", "DAL", "DEN", "DET", "GSW",
@@ -8,7 +9,8 @@ const TEAMS = [
   "OKC", "ORL", "PHI", "PHX", "POR", "SAC", "SAS", "TOR", "UTA", "WAS",
 ];
 
-// The shape of what our API returns
+type PlayerOption = { name: string; team: string };
+
 type Prediction = {
   player: string;
   team: string;
@@ -22,26 +24,47 @@ type Prediction = {
 };
 
 export default function PredictionForm() {
-  const [player, setPlayer] = useState("Tyrese Maxey");
+  const [players, setPlayers] = useState<PlayerOption[]>([]);
+  const [player, setPlayer] = useState("");
   const [opp, setOpp] = useState("ORL");
   const [date, setDate] = useState("");
   const [home, setHome] = useState(true);
   const [prediction, setPrediction] = useState<Prediction | null>(null);
+  const [games, setGames] = useState<Game[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Load the player list once, when the page first opens
+  useEffect(() => {
+    fetch("/api/players")
+      .then((response) => response.json())
+      .then((body) => setPlayers(body.players ?? []))
+      .catch(() => setPlayers([]));
+  }, []);
+
   async function handleSubmit(event: React.FormEvent) {
-    event.preventDefault(); // stop the browser from reloading the page
+    event.preventDefault();
     setLoading(true);
     setError(null);
     setPrediction(null);
+    setGames([]);
 
-    const params = new URLSearchParams({ player, opp, date, home: String(home) });
+    const predictParams = new URLSearchParams({ player, opp, date, home: String(home) });
+    const gamesParams = new URLSearchParams({ player });
+
     try {
-      const response = await fetch(`/api/predict?${params}`);
-      const body = await response.json();
-      if (!response.ok) setError(body.error ?? body.message ?? "Something went wrong");
-      else setPrediction(body);
+      // Fire both requests at once instead of one after the other
+      const [predictResponse, gamesResponse] = await Promise.all([
+        fetch(`/api/predict?${predictParams}`),
+        fetch(`/api/games?${gamesParams}`),
+      ]);
+      const predictBody = await predictResponse.json();
+      if (!predictResponse.ok) {
+        setError(predictBody.error ?? predictBody.message ?? "Something went wrong");
+        return;
+      }
+      setPrediction(predictBody);
+      if (gamesResponse.ok) setGames((await gamesResponse.json()).games);
     } catch {
       setError("Could not reach the server");
     } finally {
@@ -56,7 +79,19 @@ export default function PredictionForm() {
       <form onSubmit={handleSubmit} className="mt-8 space-y-4">
         <label className="block">
           <span className="text-sm text-zinc-400">Player</span>
-          <input className={inputClass} value={player} onChange={(e) => setPlayer(e.target.value)} required />
+          <input
+            className={inputClass}
+            list="player-options"
+            placeholder={players.length ? "Start typing a name..." : "Loading players..."}
+            value={player}
+            onChange={(e) => setPlayer(e.target.value)}
+            required
+          />
+          <datalist id="player-options">
+            {players.map((p) => (
+              <option key={p.name} value={p.name}>{p.team}</option>
+            ))}
+          </datalist>
         </label>
 
         <div className="flex gap-4">
@@ -88,6 +123,7 @@ export default function PredictionForm() {
 
       {error && <p className="mt-6 text-red-400">{error}</p>}
       {prediction && <PredictionCard p={prediction} />}
+      {prediction && games.length > 0 && <RecentGamesChart games={games} prediction={prediction} />}
     </div>
   );
 }
@@ -102,11 +138,10 @@ function PredictionCard({ p }: { p: Prediction }) {
         {p.player} ({p.team}) {p.home ? "vs" : "@"} {p.opponent} · {p.game_date}
       </p>
       <p className="mt-2 text-5xl font-bold">
-        {p.points} <span className="text-xl font-normal text-zinc-400">pts</span>
+        {p.points.toFixed(1)} <span className="text-xl font-normal text-zinc-400">pts</span>
       </p>
-      <p className="mt-1 text-zinc-400">80% range: {p.low} – {p.high}</p>
+      <p className="mt-1 text-zinc-400">80% range: {p.low.toFixed(1)} – {p.high.toFixed(1)}</p>
 
-      {/* Range bar: shaded band = likely range, line = prediction */}
       <div className="relative mt-6 h-3 rounded-full bg-zinc-800">
         <div className="absolute h-3 rounded-full bg-orange-500/40"
              style={{ left: pct(p.low), width: pct(p.high - p.low) }} />
