@@ -3,13 +3,9 @@
 import { useEffect, useState } from "react";
 import RecentGamesChart, { type Game } from "./recent-games-chart";
 
-const TEAMS = [
-  "ATL", "BOS", "BKN", "CHA", "CHI", "CLE", "DAL", "DEN", "DET", "GSW",
-  "HOU", "IND", "LAC", "LAL", "MEM", "MIA", "MIL", "MIN", "NOP", "NYK",
-  "OKC", "ORL", "PHI", "PHX", "POR", "SAC", "SAS", "TOR", "UTA", "WAS",
-];
-
 type PlayerOption = { name: string; team: string };
+
+type UpcomingGame = { date: string; opp: string; home: boolean };
 
 type Prediction = {
   player: string;
@@ -29,20 +25,15 @@ const field =
 export default function PredictionForm() {
   const [players, setPlayers] = useState<PlayerOption[]>([]);
   const [player, setPlayer] = useState("");
-  const [opp, setOpp] = useState("ORL");
-  const [date, setDate] = useState("");
-  const [home, setHome] = useState(true);
+  const [upcoming, setUpcoming] = useState<UpcomingGame[] | null>(null); // null = not loaded yet
+  const [gameDate, setGameDate] = useState("");
   const [line, setLine] = useState("");
   const [prediction, setPrediction] = useState<Prediction | null>(null);
   const [games, setGames] = useState<Game[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [dateOptions, setDateOptions] = useState<{ value: string; label: string }[]>([]);
 
   useEffect(() => {
-    const options = upcomingDates();
-    setDateOptions(options);
-    setDate(options[0].value);
     fetch("/api/players")
       .then((response) => response.json())
       .then((body) => setPlayers(body.players ?? []))
@@ -50,16 +41,45 @@ export default function PredictionForm() {
   }, []);
 
   const team = players.find((p) => p.name === player)?.team;
+  const selectedGame = upcoming?.find((g) => g.date === gameDate);
   const lineValue = line.trim() === "" || Number.isNaN(Number(line)) ? null : Number(line);
+
+  // A new name means the old player's games no longer apply
+  function choosePlayer(name: string) {
+    setPlayer(name);
+    setUpcoming(null);
+    setGameDate("");
+  }
+
+  // Once the name matches a real player, load their team's next games
+  useEffect(() => {
+    if (!team) return;
+    let ignore = false; // set if the user picks someone else before this finishes
+    fetch(`/api/upcoming?${new URLSearchParams({ player })}`)
+      .then((response) => (response.ok ? response.json() : { games: [] }))
+      .then((body) => {
+        if (ignore) return;
+        const next: UpcomingGame[] = body.games ?? [];
+        setUpcoming(next);
+        setGameDate(next[0]?.date ?? "");
+      })
+      .catch(() => {
+        if (!ignore) setUpcoming([]);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [player, team]);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (!selectedGame) return;
     setLoading(true);
     setError(null);
     setPrediction(null);
     setGames([]);
 
-    const predictParams = new URLSearchParams({ player, opp, date, home: String(home) });
+    const predictParams = new URLSearchParams({ player, opp: selectedGame.opp, date: selectedGame.date });
     try {
       const [predictResponse, gamesResponse] = await Promise.all([
         fetch(`/api/predict?${predictParams}`),
@@ -93,7 +113,7 @@ export default function PredictionForm() {
               list="player-options"
               placeholder={players.length ? "Start typing a name..." : "Loading players..."}
               value={player}
-              onChange={(e) => setPlayer(e.target.value)}
+              onChange={(e) => choosePlayer(e.target.value)}
               required
             />
             {team && (
@@ -109,39 +129,24 @@ export default function PredictionForm() {
           </datalist>
         </label>
 
-        <div className="flex gap-3">
-          <label className="flex flex-1 flex-col gap-1.5 text-sm font-medium text-muted">
-            Opponent
-            <select name="opponent" className={field} value={opp} onChange={(e) => setOpp(e.target.value)}>
-              {TEAMS.map((t) => <option key={t}>{t}</option>)}
-            </select>
-          </label>
-          <label className="flex flex-1 flex-col gap-1.5 text-sm font-medium text-muted">
-            Date
-            <select name="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} required>
-              {dateOptions.length === 0 && <option value="">Loading…</option>}
-              {dateOptions.map((d) => (
-                <option key={d.value} value={d.value}>{d.label}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <div className="flex gap-2" role="group" aria-label="Home or away">
-          {[true, false].map((isHome) => (
-            <button
-              key={String(isHome)}
-              type="button"
-              aria-pressed={home === isHome}
-              onClick={() => setHome(isHome)}
-              className={`h-11 flex-1 rounded-full text-sm font-bold ${
-                home === isHome ? "bg-white text-ink" : "border-2 border-edge text-muted"
-              }`}
-            >
-              {isHome ? "Home" : "Away"}
-            </button>
-          ))}
-        </div>
+        <label className="flex flex-col gap-1.5 text-sm font-medium text-muted">
+          Matchup
+          <select
+            name="matchup"
+            className={field}
+            value={gameDate}
+            onChange={(e) => setGameDate(e.target.value)}
+            disabled={!upcoming?.length}
+            required
+          >
+            {!team && <option value="">Pick a player first</option>}
+            {team && upcoming === null && <option value="">Loading games…</option>}
+            {upcoming?.length === 0 && <option value="">No upcoming games</option>}
+            {upcoming?.map((g) => (
+              <option key={g.date} value={g.date}>{matchupLabel(g)}</option>
+            ))}
+          </select>
+        </label>
 
         <label className="flex flex-col gap-1.5 text-sm font-medium text-muted">
           Points line (optional)
@@ -150,7 +155,7 @@ export default function PredictionForm() {
 
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || !selectedGame}
           className="h-13 rounded-full bg-flame font-display text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {loading ? "Crunching..." : "Predict it →"}
@@ -233,17 +238,12 @@ function edgeLabel(diff: number) {
   return "clear edge";
 }
 
-// The next `days` dates as dropdown options, in the user's local time zone
-function upcomingDates(days = 14) {
-  const today = new Date();
-  return Array.from({ length: days }, (_, i) => {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
-    const label =
-      i === 0 ? "Today" :
-      i === 1 ? "Tomorrow" :
-      d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-    return { value: d.toLocaleDateString("en-CA"), label };
+// "Thu, Dec 10, DET" for a home game, "Thu, Dec 10, @DET" for an away game
+function matchupLabel(game: UpcomingGame) {
+  const day = new Date(`${game.date}T12:00:00`).toLocaleDateString("en-US", {
+    weekday: "short", month: "short", day: "numeric",
   });
+  return `${day}, ${game.home ? "" : "@"}${game.opp}`;
 }
 
 function Averages({ games, gamesUsed }: { games: Game[]; gamesUsed: number }) {
@@ -279,7 +279,7 @@ function EmptyState() {
   return (
     <div className="flex min-h-64 flex-col justify-center gap-2 rounded-3xl bg-panel p-8">
       <p className="font-display text-2xl font-extrabold">No prediction yet</p>
-      <p className="text-muted">Pick a player, an opponent, and a date. Add a points line to see which way the model leans.</p>
+      <p className="text-muted">Pick a player and one of their upcoming games. Add a points line to see which way the model leans.</p>
     </div>
   );
 }

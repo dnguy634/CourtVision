@@ -73,7 +73,7 @@ export class InfraStack extends Stack {
     
     // One Lambda serves all three routes
     const backendIntegration = new HttpLambdaIntegration('PredictIntegration', predictFn);
-    for (const routePath of ['/predict', '/players', '/games']) {
+    for (const routePath of ['/predict', '/players', '/games', '/upcoming']) {
       api.addRoutes({ path: routePath, methods: [apigw.HttpMethod.GET], integration: backendIntegration });
     }
 

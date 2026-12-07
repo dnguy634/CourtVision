@@ -1,9 +1,10 @@
 """AWS Lambda entry point (called through API Gateway).
 
 Routes:
-  GET /predict?player=...&opp=...&date=...&home=...
+  GET /predict?player=...&opp=...&date=...   (home/away comes from the schedule)
   GET /players
   GET /games?player=...
+  GET /upcoming?player=...
 """
 
 import json
@@ -13,6 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 from ml.predict import load_models, predict_for_player
+from ml.schedule import find_game, upcoming_games
 
 MODEL_DIR = Path(os.environ.get("MODEL_DIR", "models"))
 DATA_DIR = Path(os.environ.get("DATA_DIR", "data/current"))
@@ -42,21 +44,61 @@ def _load_table(name: str) -> pd.DataFrame:
     return pd.read_parquet(DATA_DIR / name)
 
 
+def _today() -> pd.Timestamp:
+    """Today's date on the server clock (UTC on Lambda).
+
+    UTC runs ahead of US time, but upcoming_games looks back one day and skips
+    finished games, so tonight's game is never dropped.
+    """
+    return pd.Timestamp.now("UTC").tz_localize(None).normalize()
+
+
+def _current_team(players: pd.DataFrame, name: str) -> str | None:
+    """The team from the player's most recent game (handles trades), or None."""
+    games = players[players["PLAYER_NAME"] == name]
+    if games.empty:
+        return None
+    return games.sort_values("GAME_DATE").iloc[-1]["TEAM"]
+
+
+def _game_label(game) -> str:
+    """'Thu, Dec 10 vs DET' or 'Sat, Dec 12 @ ORL', for error messages."""
+    day = game["GAME_DATE"].strftime("%a, %b %-d")
+    return f"{day} {'vs' if game['HOME'] else '@'} {game['OPP']}"
+
+
 def _predict(params: dict) -> dict:
-    """GET /predict?player=...&opp=...&date=...&home=..."""
+    """GET /predict?player=...&opp=...&date=..."""
     try:
         player = params["player"]
         opp = params["opp"].upper()
-        game_date = params["date"]
-        home = params.get("home", "true").lower() == "true"
+        game_date = pd.Timestamp(params["date"])
     except KeyError as missing:
         return _response(400, {"error": f"Missing required parameter: {missing}"})
+    except ValueError:
+        return _response(400, {"error": f"Not a valid date: {params['date']!r}"})
 
     players = _load_table("players.parquet")
-    team_games = _load_table("team_games.parquet")
+    team = _current_team(players, player)
+    if team is None:
+        return _response(404, {"error": f"No games found this season for {player!r}"})
 
+    # Never trust the client: only predict games that are actually on the schedule
+    schedule = _load_table("schedule.parquet")
+    game = find_game(schedule, team, opp, game_date)
+    if game is None:
+        message = f"{team} doesn't play {opp} on {game_date.strftime('%a, %b %-d')}."
+        upcoming = upcoming_games(schedule, team, _today(), n=1)
+        if not upcoming.empty:
+            message += f" Their next game is {_game_label(upcoming.iloc[0])}."
+        return _response(404, {"error": message})
+
+    home = bool(game["HOME"])   # from the schedule, not from the request
+    team_games = _load_table("team_games.parquet")
     try:
-        result = predict_for_player(player, opp, home, game_date, players, team_games, MODELS)
+        result = predict_for_player(
+            player, opp, home, game_date.strftime("%Y-%m-%d"), players, team_games, MODELS
+        )
     except ValueError as err:
         return _response(404, {"error": str(err)})
     return _response(200, result)
@@ -101,8 +143,29 @@ def _games(params: dict) -> dict:
     })
 
 
+def _upcoming(params: dict) -> dict:
+    """GET /upcoming?player=...: the player's team's next 6 games."""
+    name = params.get("player")
+    if not name:
+        return _response(400, {"error": "Missing required parameter: 'player'"})
+
+    team = _current_team(_load_table("players.parquet"), name)
+    if team is None:
+        return _response(404, {"error": f"No games found this season for {name!r}"})
+
+    games = upcoming_games(_load_table("schedule.parquet"), team, _today())
+    return _response(200, {
+        "player": name,
+        "team": team,
+        "games": [
+            {"date": row.GAME_DATE.strftime("%Y-%m-%d"), "opp": row.OPP, "home": bool(row.HOME)}
+            for row in games.itertuples()
+        ],
+    })
+
+
 # Which function handles which URL path
-ROUTES = {"/predict": _predict, "/players": _players, "/games": _games}
+ROUTES = {"/predict": _predict, "/players": _players, "/games": _games, "/upcoming": _upcoming}
 
 
 def handler(event, context):
