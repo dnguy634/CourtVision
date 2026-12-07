@@ -24,7 +24,7 @@ type Prediction = {
 };
 
 const field =
-  "h-12 w-full rounded-2xl border-2 border-edge bg-ink px-3 text-[15px] text-white outline-none focus:border-flame";
+  "h-12 w-full rounded-2xl border-2 border-edge bg-ink px-3 text-[15px] text-white outline-none focus:border-flame [color-scheme:dark]";
 
 export default function PredictionForm() {
   const [players, setPlayers] = useState<PlayerOption[]>([]);
@@ -37,8 +37,12 @@ export default function PredictionForm() {
   const [games, setGames] = useState<Game[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [dateOptions, setDateOptions] = useState<{ value: string; label: string }[]>([]);
 
   useEffect(() => {
+    const options = upcomingDates();
+    setDateOptions(options);
+    setDate(options[0].value);
     fetch("/api/players")
       .then((response) => response.json())
       .then((body) => setPlayers(body.players ?? []))
@@ -114,7 +118,12 @@ export default function PredictionForm() {
           </label>
           <label className="flex flex-1 flex-col gap-1.5 text-sm font-medium text-muted">
             Date
-            <input name="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} required />
+            <select name="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} required>
+              {dateOptions.length === 0 && <option value="">Loading…</option>}
+              {dateOptions.map((d) => (
+                <option key={d.value} value={d.value}>{d.label}</option>
+              ))}
+            </select>
           </label>
         </div>
 
@@ -222,6 +231,19 @@ function edgeLabel(diff: number) {
   if (distance < 1) return "toss-up";
   if (distance < 3) return "slight edge";
   return "clear edge";
+}
+
+// The next `days` dates as dropdown options, in the user's local time zone
+function upcomingDates(days = 14) {
+  const today = new Date();
+  return Array.from({ length: days }, (_, i) => {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+    const label =
+      i === 0 ? "Today" :
+      i === 1 ? "Tomorrow" :
+      d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    return { value: d.toLocaleDateString("en-CA"), label };
+  });
 }
 
 function Averages({ games, gamesUsed }: { games: Game[]; gamesUsed: number }) {
