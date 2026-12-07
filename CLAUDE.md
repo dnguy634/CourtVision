@@ -49,7 +49,16 @@ NBA player performance predictor with an AI agent. Portfolio project for AI/agen
      residential proxy; URL stored as SSM SecureString `/courtvision/nba-proxy-url`,
      readable only by the ingest Lambda.
 
-6. ⬜ Next.js UI — player search, prediction card, charts.
+6. ✅ Next.js UI on Vercel — live at https://court-vision-app.vercel.app
+   - BFF pattern: browser → Next.js route handlers (/api/predict, /players, /games)
+     → API Gateway. Backend URL stays server-side; one retry on 503 cold starts.
+   - Bold UI with design tokens (Tailwind v4 @theme) and next/font; prediction card
+     with 80% range bar; optional points line computes the lean client-side.
+   - Recharts chart of last 15 games vs the predicted band; date dropdown for the
+     next 14 days built from the visitor's local clock (avoids UTC hydration mismatch).
+
+6.5. ⬜ Schedule awareness — ingest the NBA schedule to S3, /next-game endpoint,
+     auto-fill the matchup, /predict rejects games that don't exist.
 7. ⬜ Agent with tool calling.
 8. ⬜ README, architecture diagram, metrics, demo GIF, resume bullets.
 
@@ -65,9 +74,9 @@ NBA player performance predictor with an AI agent. Portfolio project for AI/agen
 - AWS: use a dedicated IAM user/profile for this project and a $10 budget alert. Never commit credentials or .env files.
 
 ## How to work with me (Daniel)
-- I'm learning. Explain the why before the how, in plain language.
+- Explain the why before the how, in plain language.
 - Work one milestone at a time, in small steps. Don't jump ahead.
-- After each step, tell me the exact command to run and what output to expect.
+- After each step, output command lines to run and what to expect.
 - Keep code readable over clever; comment non-obvious lines.
 - At the end of each milestone, ask me 2–3 interview-style questions about what we built.
 - Suggest a git commit (with a clear message) at natural checkpoints.

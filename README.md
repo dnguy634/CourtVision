@@ -1,7 +1,7 @@
 # CourtVision
 Predicts NBA player performance (points, rebounds, assists, with confidence ranges) from recent games, matchups rest, and injuries, and includes an AI agent that answers questions like "Tatum vs MIA tonight, Paul George is out: over 27.5?"
 
-**STATUS:** in progress
+**Live demo:** https://court-vision-app.vercel.app
 
 ## Stack
 - **Frontend + agent:** Next.js, TypeScript, Tailwind, Vercel AI SDK (deployed on Vercel)
