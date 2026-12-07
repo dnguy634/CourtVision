@@ -1,4 +1,5 @@
 import PredictionForm from "./prediction-form";
+import HowItWorks from "./how-it-works";
 
 const STATS = [
   { value: "5.05", label: "avg error (pts) vs 5.19 baseline", highlight: true },
@@ -18,7 +19,7 @@ export default function Home() {
           <span className="font-display text-xl font-extrabold">CourtVision</span>
         </div>
         <nav className="flex gap-6 text-sm font-medium text-muted">
-          <a href="#how" className="hover:text-white">How it works</a>
+          <HowItWorks />
           <a href="https://github.com/dnguy634/CourtVision" className="hover:text-white">GitHub</a>
         </nav>
       </header>
@@ -51,7 +52,6 @@ export default function Home() {
         <span>
           Built by Daniel Nguyen ·{" "}
           <a href="https://github.com/dnguy634/CourtVision" className="hover:text-white">GitHub</a>
-          {" "}· For fun and learning, not betting advice
         </span>
         <span>Next.js · AWS Lambda · LightGBM · CDK</span>
       </footer>
