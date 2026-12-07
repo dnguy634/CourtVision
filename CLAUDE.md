@@ -57,8 +57,16 @@ NBA player performance predictor with an AI agent. Portfolio project for AI/agen
    - Recharts chart of last 15 games vs the predicted band; date dropdown for the
      next 14 days built from the visitor's local clock (avoids UTC hydration mismatch).
 
-6.5. ⬜ Schedule awareness — ingest the NBA schedule to S3, /next-game endpoint,
-     auto-fill the matchup, /predict rejects games that don't exist.
+6.5. ✅ Schedule awareness — daily ingest also saves the NBA schedule (ScheduleLeagueV2)
+     to S3; GET /upcoming returns a player's next 6 games; /predict rejects games
+     that aren't scheduled (404 with the real next game) and takes home/away from
+     the schedule, not the request.
+   - UI: one Matchup dropdown ("Thu, Dec 10, @DET") replaces opponent/date/home —
+     invalid matchups can't be entered.
+   - "Not final" status check instead of a clock check avoids UTC vs Pacific bugs.
+   - Deploy ordering: ran ingest manually right after deploy so /predict never
+     read a missing schedule.parquet.
+
 7. ⬜ Agent with tool calling.
 8. ⬜ README, architecture diagram, metrics, demo GIF, resume bullets.
 
