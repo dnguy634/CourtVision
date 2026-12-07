@@ -124,3 +124,18 @@ def add_missed_games_league(df: pd.DataFrame, team_games: pd.DataFrame) -> pd.Da
     first_overall = out.groupby("Player_ID").cumcount() == 0
     out.loc[first_with_team & ~first_overall, "MISSED_BEFORE"] = float("nan")
     return out
+
+def fetch_league_player_games(season: str, proxy: str | None = None) -> pd.DataFrame:
+    """Every player's box score for every game in a season, in ONE API call."""
+    log = leaguegamelog.LeagueGameLog(
+        season=season, player_or_team_abbreviation="P", timeout=120, proxy=proxy
+    )
+    return log.get_data_frames()[0]
+
+
+def fetch_league_team_games(season: str, proxy: str | None = None) -> pd.DataFrame:
+    """Every team's box score for every game in a season (one row per team per game)."""
+    log = leaguegamelog.LeagueGameLog(
+        season=season, player_or_team_abbreviation="T", timeout=60, proxy=proxy
+    )
+    return log.get_data_frames()[0]

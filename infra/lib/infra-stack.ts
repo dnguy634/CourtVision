@@ -6,6 +6,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
+import * as ssm from 'aws-cdk-lib/aws-ssm';                                   // NEW (1)
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { Platform } from 'aws-cdk-lib/aws-ecr-assets';
 
@@ -15,33 +16,41 @@ export class InfraStack extends Stack {
 
     // 1. Shared storage: ingest writes here, predict reads from here
     const dataBucket = new s3.Bucket(this, 'DataBucket', {
-      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL, // private: only our Lambdas can access it
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       encryption: s3.BucketEncryption.S3_MANAGED,
-      removalPolicy: RemovalPolicy.DESTROY,              // learning project: delete the bucket on teardown
+      removalPolicy: RemovalPolicy.DESTROY,
       autoDeleteObjects: true,
     });
 
     // Both Lambdas are built from the same Docker image in ../ml
     const mlDir = path.join(__dirname, '../../ml');
     const shared = {
-      architecture: lambda.Architecture.ARM_64,          // matches your Mac; cheaper on Lambda
+      architecture: lambda.Architecture.ARM_64,
       environment: { DATA_BUCKET: dataBucket.bucketName, DATA_DIR: '/tmp/current' },
     };
 
     // 2. Ingest Lambda + daily schedule
     const ingestFn = new lambda.DockerImageFunction(this, 'IngestFunction', {
       ...shared,
+      // NEW (2): same settings as shared, plus the NAME of the proxy secret
+      environment: { ...shared.environment, NBA_PROXY_PARAM: '/courtvision/nba-proxy-url' },
       code: lambda.DockerImageCode.fromImageAsset(mlDir, {
         platform: Platform.LINUX_ARM64,
-        cmd: ['ml.ingest.handler'],                      // same image, different entry point
+        cmd: ['ml.ingest.handler'],
       }),
       memorySize: 2048,
       timeout: Duration.minutes(5),
     });
     dataBucket.grantWrite(ingestFn);
 
+    // NEW (3): let ONLY the ingest Lambda read the encrypted proxy URL
+    const proxyParam = ssm.StringParameter.fromSecureStringParameterAttributes(this, 'NbaProxyParam', {
+      parameterName: '/courtvision/nba-proxy-url',
+    });
+    proxyParam.grantRead(ingestFn);
+
     new events.Rule(this, 'DailyIngest', {
-      schedule: events.Schedule.cron({ minute: '0', hour: '11' }), // 11:00 UTC = 3 AM Pacific, after all games end
+      schedule: events.Schedule.cron({ minute: '0', hour: '11' }), // 11:00 UTC = 3 AM Pacific
       targets: [new targets.LambdaFunction(ingestFn)],
     });
 
