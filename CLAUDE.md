@@ -88,3 +88,7 @@ NBA player performance predictor with an AI agent. Portfolio project for AI/agen
 - Keep code readable over clever; comment non-obvious lines.
 - At the end of each milestone, ask me 2–3 interview-style questions about what we built.
 - Suggest a git commit (with a clear message) at natural checkpoints.
+
+## Cleanup
+cd ~/Projects/CourtVision/infra
+npx cdk gc --unstable=gc --profile courtvision
