@@ -1,4 +1,5 @@
--- Custom SQL migration file, put your code below! --CREATE VIEW model_accuracy AS
+-- Custom SQL migration file --
+CREATE VIEW model_accuracy AS
 SELECT model_version,
        date_trunc('week', game_date) AS week,
        COUNT(*)                      AS games_scored,
