@@ -26,4 +26,4 @@ ml/models/
 *.parquet
 
 # AWS CDK build output
-cdk.out/
+cdk.out/CLAUDE.md
