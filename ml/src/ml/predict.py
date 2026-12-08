@@ -67,16 +67,18 @@ def predict_points(models: dict, features_row: pd.DataFrame) -> dict:
     return {"points": round(points, 1), "low": round(low, 1), "high": round(high, 1)}
 
 
-def predict_for_player(
+def player_features(
     player_name: str,
     opp: str,
     home: bool,
     game_date: str,
     league_players: pd.DataFrame,
     team_games: pd.DataFrame,
-    models: dict,
-) -> dict:
-    """Full prediction for one player's upcoming game."""
+) -> tuple[str, pd.DataFrame]:
+    """The player's current team and one row of features for his upcoming game.
+
+    Shared by the /predict API and the daily job, so both build features the same way.
+    """
     games = league_players[league_players["PLAYER_NAME"] == player_name]
     if games.empty:
         raise ValueError(f"No games found this season for {player_name!r}")
@@ -87,6 +89,20 @@ def predict_for_player(
     team_dates = team_dates.sort_values().reset_index(drop=True)
 
     row = features_for_next_game(games, team_dates, team_games, opp, home, game_date)
+    return team, row
+
+
+def predict_for_player(
+    player_name: str,
+    opp: str,
+    home: bool,
+    game_date: str,
+    league_players: pd.DataFrame,
+    team_games: pd.DataFrame,
+    models: dict,
+) -> dict:
+    """Full prediction for one player's upcoming game."""
+    team, row = player_features(player_name, opp, home, game_date, league_players, team_games)
     return {
         "player": player_name, "team": team, "opponent": opp, "home": home,
         "game_date": str(pd.Timestamp(game_date).date()),
