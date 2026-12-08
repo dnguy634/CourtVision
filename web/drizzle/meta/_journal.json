@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796695981202,
+      "tag": "0000_create_predictions",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796695981526,
+      "tag": "0001_model_accuracy_view",
+      "breakpoints": true
+    }
+  ]
+}
