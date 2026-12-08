@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import AgentChat from "./agent-chat";
 import RecentGamesChart, { type Game } from "./recent-games-chart";
 
 type PlayerOption = { name: string; team: string };
@@ -173,7 +174,7 @@ export default function PredictionForm() {
             {games.length > 0 && <RecentGamesChart games={games} prediction={prediction} />}
           </>
         )}
-        <ChatPlaceholder />
+        <AgentChat />
       </div>
     </main>
   );
@@ -280,21 +281,6 @@ function EmptyState() {
     <div className="flex min-h-64 flex-col justify-center gap-2 rounded-3xl bg-panel p-8">
       <p className="font-display text-2xl font-extrabold">No prediction yet</p>
       <p className="text-muted">Pick a player and one of their upcoming games. Add a points line to see which way the model leans.</p>
-    </div>
-  );
-}
-
-function ChatPlaceholder() {
-  return (
-    <div className="flex items-center gap-3 rounded-full border-2 border-dashed border-edge bg-panel py-2 pl-5 pr-2">
-      <input
-        name="ask"
-        disabled
-        aria-label="Ask CourtVision (coming soon)"
-        placeholder="Ask CourtVision… “Maxey vs ORL, over 22.5?”"
-        className="min-w-0 flex-1 bg-transparent text-[15px] text-muted placeholder:text-muted"
-      />
-      <span className="whitespace-nowrap rounded-full bg-lime px-3.5 py-2 text-xs font-bold text-ink">Agent · coming soon</span>
     </div>
   );
 }
