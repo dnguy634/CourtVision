@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import AgentChat from "./agent-chat";
 import RecentGamesChart, { type Game } from "./recent-games-chart";
+import type { TrackRecordRow } from "@/lib/accuracy";
 
 type PlayerOption = { name: string; team: string };
 
@@ -31,6 +32,7 @@ export default function PredictionForm() {
   const [line, setLine] = useState("");
   const [prediction, setPrediction] = useState<Prediction | null>(null);
   const [games, setGames] = useState<Game[]>([]);
+  const [trackRecord, setTrackRecord] = useState<TrackRecordRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -79,12 +81,14 @@ export default function PredictionForm() {
     setError(null);
     setPrediction(null);
     setGames([]);
+    setTrackRecord([]);
 
     const predictParams = new URLSearchParams({ player, opp: selectedGame.opp, date: selectedGame.date });
     try {
-      const [predictResponse, gamesResponse] = await Promise.all([
+      const [predictResponse, gamesResponse, recordResponse] = await Promise.all([
         fetch(`/api/predict?${predictParams}`),
         fetch(`/api/games?${new URLSearchParams({ player })}`),
+        fetch(`/api/track-record?${new URLSearchParams({ player })}`),
       ]);
       const predictBody = await predictResponse.json();
       if (!predictResponse.ok) {
@@ -93,6 +97,7 @@ export default function PredictionForm() {
       }
       setPrediction(predictBody);
       if (gamesResponse.ok) setGames((await gamesResponse.json()).games);
+      if (recordResponse.ok) setTrackRecord((await recordResponse.json()).predictions ?? []);
     } catch {
       setError("Could not reach the server");
     } finally {
@@ -172,6 +177,7 @@ export default function PredictionForm() {
             <PredictionCard p={prediction} line={lineValue} />
             {games.length > 0 && <Averages games={games} gamesUsed={prediction.games_used} />}
             {games.length > 0 && <RecentGamesChart games={games} prediction={prediction} />}
+            {trackRecord.length > 0 && <TrackRecord rows={trackRecord} player={prediction.player} />}
           </>
         )}
         <AgentChat />
@@ -262,6 +268,51 @@ function Averages({ games, gamesUsed }: { games: Game[]; gamesUsed: number }) {
           <div className="mt-0.5 font-display text-3xl font-extrabold">{s.value}</div>
         </div>
       ))}
+    </section>
+  );
+}
+
+// The model's last graded predictions for this player, next to what actually happened
+function TrackRecord({ rows, player }: { rows: TrackRecordRow[]; player: string }) {
+  const hits = rows.filter((r) => r.inRange).length;
+  const avgError = rows.reduce((sum, r) => sum + Math.abs(r.actual - r.predicted), 0) / rows.length;
+  return (
+    <section className="rounded-3xl bg-panel p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-xl font-extrabold">Track record on {player}</h2>
+        <a href="/accuracy" className="text-xs text-muted hover:text-white">Full accuracy report</a>
+      </div>
+      <p className="mt-1 text-sm text-muted">
+        {hits} of {rows.length} landed inside the range · {avgError.toFixed(1)} pts off on average
+      </p>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-[420px] text-sm">
+          <thead className="text-left text-xs text-muted">
+            <tr>
+              <th className="pb-2 font-medium">Game</th>
+              <th className="pb-2 font-medium">Predicted</th>
+              <th className="pb-2 font-medium">Range</th>
+              <th className="pb-2 font-medium">Actual</th>
+              <th className="pb-2 text-right font-medium">Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.date} className="border-t border-edge">
+                <td className="py-2">{r.date.slice(5)} {r.home ? "vs" : "@"} {r.opp}</td>
+                <td className="py-2 font-semibold">{r.predicted.toFixed(1)}</td>
+                <td className="py-2 text-muted">{r.low.toFixed(1)}–{r.high.toFixed(1)}</td>
+                <td className="py-2 font-semibold">{r.actual}</td>
+                <td className="py-2 text-right">
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${r.inRange ? "bg-lime text-ink" : "bg-edge text-muted"}`}>
+                    {r.inRange ? "In range" : "Missed"}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

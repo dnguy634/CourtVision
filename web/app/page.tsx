@@ -19,6 +19,7 @@ export default function Home() {
           <span className="font-display text-xl font-extrabold">CourtVision</span>
         </div>
         <nav className="flex gap-6 text-sm font-medium text-muted">
+          <a href="/accuracy" className="hover:text-white">Accuracy</a>
           <HowItWorks />
           <a href="https://github.com/dnguy634/CourtVision" className="hover:text-white">GitHub</a>
         </nav>
