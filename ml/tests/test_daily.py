@@ -50,14 +50,19 @@ def test_slate_ignores_games_on_or_after_the_date():
 
 
 def test_scoring_played_voided_and_pending():
-    players = pd.DataFrame([{"Player_ID": 1, "Game_ID": "done", "PTS": 27, "MIN": 35.5}])
+    players = pd.DataFrame([
+        {"Player_ID": 1, "Game_ID": "done", "PTS": 27, "MIN": 35.5},
+        {"Player_ID": 1, "Game_ID": "live", "PTS": 9, "MIN": 14.0},   # partial box score
+    ])
     schedule = pd.DataFrame([
         {"GAME_ID": "done", "STATUS": FINAL},
-        {"GAME_ID": "tonight", "STATUS": 1},
+        {"GAME_ID": "live", "STATUS": 2},       # in progress
+        {"GAME_ID": "tonight", "STATUS": 1},    # not started
     ])
-    pending = [(10, 1, "done"),      # played -> scored
-               (11, 2, "done"),      # game final, not in box score -> void (DNP)
-               (12, 1, "tonight")]   # not played yet -> stays pending
+    pending = [(10, 1, "done"),      # final and played -> scored
+               (11, 2, "done"),      # final, not in box score -> void (DNP)
+               (12, 1, "live"),      # in progress -> stays pending despite a box score
+               (13, 1, "tonight")]   # not played yet -> stays pending
     scored, voided = score_updates(pending, players, schedule)
     assert scored == [(27, 35.5, 10)]
     assert voided == [11]

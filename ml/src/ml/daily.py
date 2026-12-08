@@ -88,9 +88,10 @@ def score_updates(pending: list[tuple], players: pd.DataFrame, schedule: pd.Data
 
     pending: (prediction_id, player_id, game_id) rows from the database.
     Returns (scored, voided):
-      scored = [(actual_points, actual_minutes, prediction_id)]  the player played
+      scored = [(actual_points, actual_minutes, prediction_id)]  game is final, player played
       voided = [prediction_id]                                   game is final, player didn't play
-    Games that aren't final yet (tonight, postponed) stay pending.
+    Games that aren't final yet (tonight, in progress, postponed) stay pending,
+    even if a partial box score already exists, so a half-played game is never graded.
     """
     final_games = set(schedule.loc[schedule["STATUS"] == FINAL, "GAME_ID"].astype(str))
     box = {
@@ -99,10 +100,12 @@ def score_updates(pending: list[tuple], players: pd.DataFrame, schedule: pd.Data
     }
     scored, voided = [], []
     for prediction_id, player_id, game_id in pending:
+        if str(game_id) not in final_games:
+            continue                     # not over yet: try again tomorrow
         if (int(player_id), str(game_id)) in box:
             pts, minutes = box[(int(player_id), str(game_id))]
             scored.append((pts, minutes, prediction_id))
-        elif str(game_id) in final_games:
+        else:
             voided.append(prediction_id)
     return scored, voided
 
