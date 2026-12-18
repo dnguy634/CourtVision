@@ -17,7 +17,7 @@ const SUGGESTIONS = [
   "Is Curry going over 24.5 next game?",
   "How accurate have you been on Giannis?",
   "How has LeBron James played lately?",
-  "Is Luka playing tonight?"
+  "Is Luka Dončić playing tonight?"
 ];
 
 export default function AgentChat() {
