@@ -1,5 +1,6 @@
 import PredictionForm from "./prediction-form";
 import HowItWorks from "./how-it-works";
+import SiteHeader from "./site-header";
 
 const STATS = [
   { value: "5.05", label: "avg error (pts) vs 5.19 baseline", highlight: true },
@@ -11,19 +12,9 @@ const STATS = [
 export default function Home() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-9 px-5 py-7 sm:px-10">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-flame">
-            <BallIcon />
-          </div>
-          <span className="font-display text-xl font-extrabold">CourtVision</span>
-        </div>
-        <nav className="flex gap-6 text-sm font-medium text-muted">
-          <a href="/accuracy" className="hover:text-white">Accuracy</a>
-          <HowItWorks />
-          <a href="https://github.com/dnguy634/CourtVision" className="hover:text-white">GitHub</a>
-        </nav>
-      </header>
+      <SiteHeader active="predictions">
+        <HowItWorks />
+      </SiteHeader>
 
       <section className="flex max-w-3xl flex-col gap-3.5">
         <h1 className="font-display text-5xl font-extrabold leading-none tracking-tight sm:text-6xl">
@@ -57,17 +48,5 @@ export default function Home() {
         <span>Next.js · AWS Lambda · LightGBM · CDK</span>
       </footer>
     </div>
-  );
-}
-
-function BallIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-      <circle cx="11" cy="11" r="9" fill="none" stroke="#160B33" strokeWidth="1.8" />
-      <path
-        d="M2 11h18M11 2v18M4.5 4.5c3.5 3.5 3.5 9.5 0 13M17.5 4.5c-3.5 3.5-3.5 9.5 0 13"
-        fill="none" stroke="#160B33" strokeWidth="1.5"
-      />
-    </svg>
   );
 }

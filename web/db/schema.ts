@@ -1,7 +1,7 @@
 import { relations, sql } from 'drizzle-orm'
 import {
   bigserial, boolean, char, date, index, integer, jsonb, numeric,
-  pgTable, smallint, text, timestamp, unique, check,
+  pgTable, primaryKey, smallint, text, timestamp, unique, check,
 } from 'drizzle-orm/pg-core'
 
 // Players, kept in sync by the daily ingest job
@@ -135,3 +135,42 @@ export const sessionRelations = relations(session, ({ one }) => ({
 export const accountRelations = relations(account, ({ one }) => ({
   user: one(user, { fields: [account.userId], references: [user.id] }),
 }))
+
+// ---------------------------------------------------------------------------
+// Watchlists and line checks (milestone 15)
+// ---------------------------------------------------------------------------
+
+// Players a user follows. The composite primary key means each player is saved once per user.
+export const watchlistItems = pgTable(
+  'watchlist_items',
+  {
+    userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+    playerId: integer('player_id').notNull().references(() => players.playerId),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.playerId] })],
+)
+
+// A points line a user checked, and which way the model leaned at that moment.
+// Graded at read time by joining to the official prediction for the same player and date.
+export const lineChecks = pgTable(
+  'line_checks',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+    playerId: integer('player_id').notNull().references(() => players.playerId),
+    gameDate: date('game_date').notNull(),
+    opponent: char('opponent', { length: 3 }).notNull(),
+    isHome: boolean('is_home').notNull(),
+    line: numeric('line', { precision: 4, scale: 1 }).notNull(),
+    predictedPoints: numeric('predicted_points', { precision: 5, scale: 2 }).notNull(), // what the user saw
+    lean: text('lean').notNull(), // over | under | pass
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // Checking the same game again replaces the old line instead of stacking duplicates
+    unique('line_checks_user_player_date').on(t.userId, t.playerId, t.gameDate),
+    index('line_checks_user_date_idx').on(t.userId, t.gameDate.desc()),
+    check('line_checks_lean_check', sql`${t.lean} IN ('over', 'under', 'pass')`),
+  ],
+)

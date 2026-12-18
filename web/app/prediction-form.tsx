@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import AgentChat from "./agent-chat";
+import PredictionActions from "./prediction-actions";
 import RecentGamesChart, { type Game } from "./recent-games-chart";
 import type { TrackRecordRow } from "@/lib/accuracy";
 
@@ -175,6 +176,7 @@ export default function PredictionForm() {
         {prediction && (
           <>
             <PredictionCard p={prediction} line={lineValue} />
+            <PredictionActions prediction={prediction} line={lineValue} />
             {games.length > 0 && <Averages games={games} gamesUsed={prediction.games_used} />}
             {games.length > 0 && <RecentGamesChart games={games} prediction={prediction} />}
             {trackRecord.length > 0 && <TrackRecord rows={trackRecord} player={prediction.player} />}

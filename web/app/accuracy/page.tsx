@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { getAccuracySummary, getErrorBuckets, getWeeklyAccuracy } from "@/lib/accuracy";
 import AccuracyCharts from "./accuracy-charts";
+import SiteHeader from "../site-header";
 
 export const metadata: Metadata = {
   title: "Model accuracy — CourtVision",
@@ -38,13 +38,7 @@ export default async function AccuracyPage() {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-9 px-5 py-7 sm:px-10">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <Link href="/" className="font-display text-xl font-extrabold">CourtVision</Link>
-        <nav className="flex gap-6 text-sm font-medium text-muted">
-          <Link href="/" className="hover:text-white">Predictions</Link>
-          <span className="text-white">Accuracy</span>
-        </nav>
-      </header>
+      <SiteHeader active="accuracy" />
 
       <section className="flex max-w-3xl flex-col gap-3.5">
         <h1 className="font-display text-5xl font-extrabold leading-none tracking-tight sm:text-6xl">

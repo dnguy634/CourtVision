@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Inter } from "next/font/google";
-import { UserMenu } from "./user-menu";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -11,16 +10,11 @@ export const metadata: Metadata = {
   description: "Predict any NBA player's next game, with honest 80% ranges.",
 };
 
+// The sign-in menu now lives in each page's header (app/site-header.tsx)
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${inter.variable} ${bricolage.variable}`}>
-      <body className="font-sans antialiased">
-        {/* Sign-in sits on every page, pinned to the top-right corner */}
-        <div className="fixed right-4 top-4 z-50">
-          <UserMenu />
-        </div>
-        {children}
-      </body>
+      <body className="font-sans antialiased">{children}</body>
     </html>
   );
 }
