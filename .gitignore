@@ -27,3 +27,4 @@ ml/models/
 
 # AWS CDK build output
 cdk.out/CLAUDE.md
+CLAUDE.md
