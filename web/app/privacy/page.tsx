@@ -47,7 +47,7 @@ export default function PrivacyPage() {
           <h2 className="text-xl font-semibold">Deleting your data</h2>
           <p className="mt-2">
             Email{' '}
-            <a href="mailto:YOUR_EMAIL_HERE" className="underline">YOUR_EMAIL_HERE</a>{' '}
+            <a href="mailto:dwinning909@gmail.com" className="underline">dwinning909@gmail.com</a>{' '}
             and your account and everything linked to it will be deleted.
           </p>
         </section>
