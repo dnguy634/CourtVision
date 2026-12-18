@@ -3,6 +3,7 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { callBackend } from "./backend";
+import { getAccuracySummary, getPlayerAccuracy, getTrackRecord } from "./accuracy";
 
 // Call the AWS backend and hand the model either the data or a readable error.
 // Errors are returned, not thrown, so the model can explain them or try again.
@@ -11,6 +12,18 @@ async function backendJson(path: string, params: Record<string, string> = {}) {
   const body = await response.json();
   return response.ok ? body : { error: body.error ?? `Request failed (${response.status})` };
 }
+
+// Run a database query for the model, returning a readable error instead of throwing
+async function fromDatabase<T>(query: () => Promise<T>) {
+  try {
+    return await query();
+  } catch (err) {
+    console.error("agent database tool failed", err);
+    return { error: "The track record is temporarily unavailable. Try again in a moment." };
+  }
+}
+
+const round = (x: number | null, digits = 1) => (x === null ? null : Number(x.toFixed(digits)));
 
 // Lowercase and strip accents, so "doncic" matches "Dončić"
 function normalize(text: string) {
@@ -65,6 +78,55 @@ export const tools = {
     }),
     execute: async ({ player }) => backendJson("/games", { player }),
   }),
+
+  get_model_accuracy: tool({
+    description:
+      "How accurate the model's past predictions have been, graded against real results this season. " +
+      "Leave player empty for league-wide accuracy; pass an exact name for one player's record.",
+    inputSchema: z.object({
+      player: z.string().optional().describe("Exact player name from find_player, or omit for all players"),
+    }),
+    execute: async ({ player }) =>
+      fromDatabase(async () => {
+        const league = await getAccuracySummary();
+        const leagueSummary = {
+          graded_predictions: league.graded,
+          avg_points_off: round(league.mae, 2),
+          share_inside_80_range: round(league.coverage, 3),
+          share_within_5_points: round(league.withinFive, 3),
+          graded_since: league.since,
+          test_set_avg_points_off: league.testMae,
+        };
+        if (!player) return { scope: "all players", ...leagueSummary };
+
+        const p = await getPlayerAccuracy(player);
+        if (p.graded === 0) return { error: `No graded predictions yet for ${player}.` };
+        return {
+          scope: player,
+          graded_predictions: p.graded,
+          avg_points_off: round(p.mae),
+          share_inside_80_range: round(p.coverage, 3),
+          avg_predicted: round(p.avgPredicted),
+          avg_actual: round(p.avgActual),
+          league_avg_points_off: leagueSummary.avg_points_off,
+        };
+      }),
+  }),
+
+  get_prediction_history: tool({
+    description:
+      "A player's most recent graded predictions next to what actually happened " +
+      "(date, opponent, predicted points, 80% range, actual points, whether it landed in range), newest first.",
+    inputSchema: z.object({
+      player: z.string().describe("Exact player name from find_player"),
+      limit: z.number().int().min(1).max(10).optional().describe("How many games, 1 to 10 (default 5)"),
+    }),
+    execute: async ({ player, limit }) =>
+      fromDatabase(async () => {
+        const rows = await getTrackRecord(player, limit ?? 5);
+        return rows.length ? { player, predictions: rows } : { error: `No graded predictions yet for ${player}.` };
+      }),
+  }),
 };
 
 export function systemPrompt() {
@@ -88,6 +150,11 @@ Rules:
   Never call anything a lock or a sure thing.
 - Mention limits when they matter: the model doesn't see injury reports, minutes limits,
   or which teammates are out.
+- For "how accurate are you" questions, use get_model_accuracy: league-wide with no player, or for
+  one player after find_player. For "what did you predict last time" questions, use
+  get_prediction_history. These are real predictions made before each game and graded after it
+  went final; players who sat out are excluded.
+- With fewer than 10 graded games for a player, say the sample is small and the numbers are noisy.
 - If a tool returns an error, explain it plainly and suggest what to try.
 - Only help with NBA player questions. Politely decline anything else.
 - Keep answers short: 2 to 4 sentences, plain text, no tables.`;

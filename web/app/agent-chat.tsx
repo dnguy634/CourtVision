@@ -9,12 +9,15 @@ const TOOL_LABELS: Record<string, string> = {
   get_upcoming_games: "Checking the schedule",
   predict_points: "Running the model",
   get_recent_games: "Pulling recent games",
+  get_model_accuracy: "Checking the track record",
+  get_prediction_history: "Pulling past predictions",
 };
 
 const SUGGESTIONS = [
-  "Is Maxey going over 22.5 next game?",
-  "How has Jalen Williams played lately?",
-  "Who does Philly play next?",
+  "Is Curry going over 24.5 next game?",
+  "How accurate have you been on Giannis?",
+  "How has LeBron James played lately?",
+  "Is Luka playing tonight?"
 ];
 
 export default function AgentChat() {

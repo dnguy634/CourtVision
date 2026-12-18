@@ -103,3 +103,29 @@ export async function getTrackRecord(playerName: string, limit = 10): Promise<Tr
   `);
   return result.rows;
 }
+
+export type PlayerAccuracy = {
+  player: string;
+  graded: number;
+  mae: number | null;
+  coverage: number | null;
+  avgPredicted: number | null;
+  avgActual: number | null;
+};
+
+// One player's graded record: how far off on average, and how often the result landed in range
+export async function getPlayerAccuracy(playerName: string): Promise<PlayerAccuracy> {
+  const result = await db.execute<Omit<PlayerAccuracy, "player">>(sql`
+    SELECT COUNT(*)::int                      AS graded,
+           AVG(pr.abs_error)::float8          AS mae,
+           AVG(pr.in_range::int)::float8      AS coverage,
+           AVG(pr.predicted_points)::float8   AS "avgPredicted",
+           AVG(pr.actual_points)::float8      AS "avgActual"
+    FROM predictions pr
+    JOIN players p USING (player_id)
+    WHERE p.full_name = ${playerName}
+      AND pr.status = 'scored'
+      AND pr.model_version = ${MODEL_VERSION}
+  `);
+  return { player: playerName, ...result.rows[0] };
+}
